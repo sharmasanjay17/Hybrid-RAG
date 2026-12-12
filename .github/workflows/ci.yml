@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: hybridrag
+          POSTGRES_USER: hybridrag
+          POSTGRES_PASSWORD: hybridrag
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hybridrag -d hybridrag"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://hybridrag:hybridrag@localhost:5432/hybridrag
+      TRANSACTION_DATABASE_URL: postgresql://hybridrag:hybridrag@localhost:5432/hybridrag
+      APP_ENV: development
+      DEV_AUTH_ENABLED: "false"
+      RUN_PG_INTEGRATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          python-version: "3.12"
+      - run: uv sync --locked --extra dev
+      - name: Initialize synthetic database
+        run: uv run hybrid-rag db init --demo
+      - run: uv run ruff check .
+      - run: uv run mypy src/hybrid_rag
+      - run: uv run pytest --cov=hybrid_rag --cov-report=term-missing
+      - name: Build container
+        run: docker build --tag hybrid-rag:${{ github.sha }} .

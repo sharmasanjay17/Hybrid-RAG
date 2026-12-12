@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: hybridrag
+      POSTGRES_USER: hybridrag
+      POSTGRES_PASSWORD: hybridrag
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/seed_demo.sql:/docker-entrypoint-initdb.d/02-seed-demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hybridrag -d hybridrag"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://hybridrag:hybridrag@postgres:5432/hybridrag
+      TRANSACTION_DATABASE_URL: postgresql://hybridrag:hybridrag@postgres:5432/hybridrag
+      LOCAL_DOCUMENT_DIR: /app/local-data/documents
+    ports:
+      - "8000:8000"
+    volumes:
+      - local-documents:/app/local-data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  local-documents:

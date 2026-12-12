@@ -1,0 +1,91 @@
+name: Deploy to Azure
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: azure-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Create registry and build image
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          LOCATION: ${{ vars.AZURE_LOCATION }}
+          REGISTRY_NAME: ${{ vars.ACR_NAME }}
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          az group create --name "$RESOURCE_GROUP" --location "$LOCATION" --output none
+          az acr create --resource-group "$RESOURCE_GROUP" --name "$REGISTRY_NAME" --sku Basic --admin-enabled false --output none
+          az acr build --registry "$REGISTRY_NAME" --image "hybrid-rag:$IMAGE_TAG" .
+      - name: Deploy infrastructure and application
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          PREFIX: ${{ vars.AZURE_NAME_PREFIX }}
+          LOCATION: ${{ vars.AZURE_LOCATION }}
+          REGISTRY_NAME: ${{ vars.ACR_NAME }}
+          STORAGE_NAME: ${{ vars.AZURE_STORAGE_NAME }}
+          POSTGRES_NAME: ${{ vars.AZURE_POSTGRES_NAME }}
+          APP_NAME: ${{ vars.AZURE_CONTAINER_APP_NAME }}
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+          POSTGRES_ADMIN_LOGIN: ${{ vars.POSTGRES_ADMIN_LOGIN }}
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TRANSACTION_DATABASE_URL: ${{ secrets.TRANSACTION_DATABASE_URL }}
+          DOCUMENT_INTELLIGENCE_KEY: ${{ secrets.DOCUMENT_INTELLIGENCE_KEY }}
+          AZURE_OPENAI_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+          ENTRA_API_AUDIENCE: ${{ vars.ENTRA_API_AUDIENCE }}
+          CHAT_DEPLOYMENT: ${{ vars.AZURE_OPENAI_CHAT_DEPLOYMENT }}
+          CHAT_MODEL: ${{ vars.AZURE_OPENAI_CHAT_MODEL }}
+          CHAT_MODEL_VERSION: ${{ vars.AZURE_OPENAI_CHAT_MODEL_VERSION }}
+          EMBEDDING_DEPLOYMENT: ${{ vars.AZURE_OPENAI_EMBEDDING_DEPLOYMENT }}
+          EMBEDDING_MODEL: ${{ vars.AZURE_OPENAI_EMBEDDING_MODEL }}
+          EMBEDDING_MODEL_VERSION: ${{ vars.AZURE_OPENAI_EMBEDDING_MODEL_VERSION }}
+        run: |
+          az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/main.bicep \
+            --parameters prefix="$PREFIX" location="$LOCATION" registryName="$REGISTRY_NAME" \
+              storageName="$STORAGE_NAME" postgresName="$POSTGRES_NAME" appName="$APP_NAME" \
+              containerImage="$REGISTRY_NAME.azurecr.io/hybrid-rag:$IMAGE_TAG" \
+              postgresAdminLogin="$POSTGRES_ADMIN_LOGIN" postgresAdminPassword="$POSTGRES_ADMIN_PASSWORD" \
+              databaseUrl="$DATABASE_URL" transactionDatabaseUrl="$TRANSACTION_DATABASE_URL" \
+              documentIntelligenceKey="$DOCUMENT_INTELLIGENCE_KEY" azureOpenAIKey="$AZURE_OPENAI_KEY" \
+              entraTenantId="$ENTRA_TENANT_ID" entraApiAudience="$ENTRA_API_AUDIENCE" \
+              openAIChatDeployment="$CHAT_DEPLOYMENT" chatModelName="$CHAT_MODEL" \
+              chatModelVersion="$CHAT_MODEL_VERSION" openAIEmbeddingDeployment="$EMBEDDING_DEPLOYMENT" \
+              embeddingModelName="$EMBEDDING_MODEL" embeddingModelVersion="$EMBEDDING_MODEL_VERSION" \
+            --query properties.outputs.appUrl.value --output tsv > app-url.txt
+          echo "APP_URL=$(cat app-url.txt)" >> "$GITHUB_ENV"
+      - name: Authenticated smoke check
+        env:
+          API_AUDIENCE: ${{ vars.ENTRA_API_AUDIENCE }}
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl --silent --fail "$APP_URL/health"; then break; fi
+            sleep 10
+          done
+          TOKEN=$(az account get-access-token --resource "$API_AUDIENCE" --query accessToken --output tsv)
+          curl --fail --show-error --header "Authorization: Bearer $TOKEN" "$APP_URL/health/authenticated"

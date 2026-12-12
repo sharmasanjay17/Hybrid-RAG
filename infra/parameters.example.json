@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "prefix": { "value": "hybridragdev01" },
+    "location": { "value": "eastus" },
+    "registryName": { "value": "hybridragdev01acr" },
+    "storageName": { "value": "hybridragdev01docs" },
+    "postgresName": { "value": "hybridragdev01pg" },
+    "appName": { "value": "hybridragdev01-api" },
+    "containerImage": { "value": "hybridragdev01acr.azurecr.io/hybrid-rag:latest" },
+    "postgresAdminLogin": { "value": "hybridragadmin" },
+    "entraTenantId": { "value": "<tenant-id>" },
+    "entraApiAudience": { "value": "api://hybrid-rag-api" },
+    "openAIChatDeployment": { "value": "loan-chat" },
+    "openAIEmbeddingDeployment": { "value": "loan-embedding" },
+    "chatModelName": { "value": "<available-chat-model>" },
+    "chatModelVersion": { "value": "<available-model-version>" },
+    "embeddingModelName": { "value": "<available-embedding-model>" },
+    "embeddingModelVersion": { "value": "<available-model-version>" },
+    "embeddingDimensions": { "value": 1536 }
+  }
+}

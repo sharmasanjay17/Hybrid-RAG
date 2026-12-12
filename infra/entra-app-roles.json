@@ -1,0 +1,11 @@
+{
+  "appRoles": [
+    { "allowedMemberTypes": ["User"], "description": "Query assigned facility transaction and credit data.", "displayName": "Loan Officer", "id": "6f32a0b0-2570-4a51-b708-83353b84f2a1", "isEnabled": true, "value": "loan_officer" },
+    { "allowedMemberTypes": ["User"], "description": "Query facilities in assigned portfolios.", "displayName": "Portfolio Manager", "id": "6f32a0b0-2570-4a51-b708-83353b84f2a2", "isEnabled": true, "value": "portfolio_manager" },
+    { "allowedMemberTypes": ["User"], "description": "Query permitted facility servicing facts.", "displayName": "Operations Specialist", "id": "6f32a0b0-2570-4a51-b708-83353b84f2a3", "isEnabled": true, "value": "operations_specialist" },
+    { "allowedMemberTypes": ["User"], "description": "Review drafts for deals the user may access.", "displayName": "Answer Reviewer", "id": "6f32a0b0-2570-4a51-b708-83353b84f2a4", "isEnabled": true, "value": "answer_reviewer" },
+    { "allowedMemberTypes": ["User"], "description": "Create and revoke application data-scope grants.", "displayName": "Access Administrator", "id": "6f32a0b0-2570-4a51-b708-83353b84f2a5", "isEnabled": true, "value": "access_admin" },
+    { "allowedMemberTypes": ["User"], "description": "Ingest documents within assigned credit scopes.", "displayName": "Knowledge Ingestor", "id": "6f32a0b0-2570-4a51-b708-83353b84f2a6", "isEnabled": true, "value": "knowledge_ingestor" },
+    { "allowedMemberTypes": ["Application"], "description": "Call the authenticated deployment health probe without deal-data access.", "displayName": "Deployment Health Probe", "id": "6f32a0b0-2570-4a51-b708-83353b84f2a7", "isEnabled": true, "value": "deployment_probe" }
+  ]
+}
